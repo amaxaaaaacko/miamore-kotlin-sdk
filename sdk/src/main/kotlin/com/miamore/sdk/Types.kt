@@ -33,6 +33,8 @@ enum class Environment {
 enum class SubscriptionSource {
     @SerialName("app_store") APP_STORE,
     @SerialName("web") WEB,
+    /** A Google Play entitlement, linked via this SDK's own [link] call. */
+    @SerialName("android") ANDROID,
     @SerialName("unknown") UNKNOWN,
 }
 
