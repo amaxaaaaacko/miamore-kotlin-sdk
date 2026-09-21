@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      INTERNET is a normal (not dangerous) permission: declaring it here means the manifest
+      merger adds it to every host app automatically, and host apps do not need to redeclare it
+      themselves. It is required for both the OkHttp calls to the MiaMore backend and for the
+      Play Billing Library.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+</manifest>

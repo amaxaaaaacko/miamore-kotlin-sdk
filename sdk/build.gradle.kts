@@ -1,0 +1,85 @@
+plugins {
+    id("com.android.library")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.serialization")
+    id("maven-publish")
+}
+
+android {
+    namespace = "com.miamore.sdk"
+    compileSdk = 35
+
+    defaultConfig {
+        minSdk = 21
+        // No targetSdk on a library defaultConfig in modern AGP; targetSdk is an app concern.
+        consumerProguardFiles("consumer-rules.pro")
+    }
+
+    compileOptions {
+        // java.time is used throughout the SDK (ISO-8601 instants). Desugaring backports it to API 21+.
+        isCoreLibraryDesugaringEnabled = true
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+        }
+    }
+
+    publishing {
+        singleVariant("release") {
+            withSourcesJar()
+        }
+    }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.2")
+
+    // Google Play Billing (subscriptions). Pin explicitly; bump deliberately and re-test purchase flows.
+    api("com.android.billingclient:billing-ktx:7.1.1")
+
+    // Networking (mirrors URLSession usage in the Swift SDK).
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // JSON (mirrors Codable usage in the Swift SDK).
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+
+    // Process-wide foreground/background lifecycle for app-open auto-tracking.
+    implementation("androidx.lifecycle:lifecycle-process:2.8.7")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+}
+
+publishing {
+    publications {
+        register<MavenPublication>("release") {
+            groupId = "com.github.amaxaaaaacko"
+            artifactId = "miamore-kotlin-sdk"
+            version = System.getenv("RELEASE_VERSION") ?: "0.1.0"
+        }
+    }
+}
+
+// The "release" software component (registered by android.publishing.singleVariant above) only
+// exists once the Android Gradle Plugin has finished configuring variants, so it must be attached
+// from afterEvaluate rather than inline inside the `publications` block above.
+afterEvaluate {
+    publishing.publications.getByName<MavenPublication>("release") {
+        from(components["release"])
+    }
+}
