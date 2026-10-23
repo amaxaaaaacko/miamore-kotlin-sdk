@@ -230,7 +230,7 @@ import com.miamore.sdk.getSubscriptionStatus
 val status = MiaMoreSDK.getSubscriptionStatus()
 ```
 
-Returns `expiresAt`, `isActive`, `source`, `provider`, `currentSubscriptionStatus`, and (when the active entitlement happens to be an Apple one on a cross-platform account) `billingPlanType` / `commitment`.
+Returns `expiresAt`, `isActive`, `source`, `provider`, `currentSubscriptionStatus`, `customerEmail` (the payer email, or the email the user restored a purchase with; `null` when unknown), and (when the active entitlement happens to be an Apple one on a cross-platform account) `billingPlanType` / `commitment`.
 
 **Current backend logic:** `isActive = expires_at > now`, except terminal/problem statuses such as billing retry, refund, or expiration are treated as inactive.
 

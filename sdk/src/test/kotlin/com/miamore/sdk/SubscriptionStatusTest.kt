@@ -94,6 +94,38 @@ class SubscriptionStatusTest {
     }
 
     @Test
+    fun `decodes a paddle web subscription with the payer email`() {
+        val raw = """
+            {
+              "is_active": true,
+              "expires_at": "2026-10-28T11:44:12.045Z",
+              "environment": "SANDBOX",
+              "original_transaction_id": "",
+              "source": "web",
+              "provider": "paddle",
+              "provider_customer_id": "ctm_01m5f46kva59gdsahm2m4v203j",
+              "trial_type": "paid_trial",
+              "customer_email": "buyer@example.com"
+            }
+        """.trimIndent()
+
+        val status = MiaMoreHttp.json.decodeFromString(SubscriptionStatus.serializer(), raw)
+
+        assertEquals(PaymentProvider.PADDLE, status.provider)
+        assertEquals("ctm_01m5f46kva59gdsahm2m4v203j", status.providerCustomerId)
+        assertEquals("buyer@example.com", status.customerEmail)
+    }
+
+    @Test
+    fun `an older backend response without customer_email decodes it as null`() {
+        val raw = """{ "is_active": false, "environment": "PROD", "original_transaction_id": "" }"""
+
+        val status = MiaMoreHttp.json.decodeFromString(SubscriptionStatus.serializer(), raw)
+
+        assertNull(status.customerEmail)
+    }
+
+    @Test
     fun `parseIsoInstant accepts both fractional and non-fractional ISO-8601 strings`() {
         assertEquals(Instant.parse("2026-01-01T00:00:00Z"), parseIsoInstant("2026-01-01T00:00:00Z"))
         assertEquals(Instant.parse("2026-01-01T00:00:00.123Z"), parseIsoInstant("2026-01-01T00:00:00.123Z"))

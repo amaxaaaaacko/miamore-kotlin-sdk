@@ -47,6 +47,7 @@ enum class SubscriptionSource {
 enum class PaymentProvider(internal val wireValue: String) {
     STRIPE("stripe"),
     SOLIDGATE("solidgate"),
+    PADDLE("paddle"),
     UNKNOWN("unknown"),
 }
 
@@ -62,6 +63,7 @@ internal object PaymentProviderSerializer : KSerializer<PaymentProvider> {
         return when (raw) {
             "stripe" -> PaymentProvider.STRIPE
             "solidgate" -> PaymentProvider.SOLIDGATE
+            "paddle" -> PaymentProvider.PADDLE
             else -> PaymentProvider.UNKNOWN
         }
     }
@@ -159,6 +161,11 @@ data class SubscriptionStatus(
     @SerialName("billing_plan_type") val billingPlanType: String? = null,
     val commitment: Commitment? = null,
     @SerialName("updated_at") @Serializable(with = InstantIso8601Serializer::class) val updatedAt: Instant? = null,
+    /**
+     * Payer email: from the web purchase (Stripe/Solidgate/Paddle), else the email the user restored a
+     * purchase with. `null` when unknown or on older backend responses. Kept last so positional callers don't break.
+     */
+    @SerialName("customer_email") val customerEmail: String? = null,
 ) {
     /** Apple monthly-with-12-month-commitment metadata. Display-only; never use it for access decisions. */
     @Serializable
