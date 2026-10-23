@@ -177,3 +177,11 @@ data class SubscriptionStatus(
         @SerialName("auto_renew_status") val autoRenewStatus: String? = null,
     )
 }
+
+/** Result of [claimWebPurchase]. Mirrors `MiaMoreWebClaimResult` in the Swift SDK. */
+data class WebClaimResult(
+    /** Whether any web purchase with this email exists for the app (active or not). */
+    val found: Boolean,
+    /** Subscription status fetched right after the claim. Unlock from [SubscriptionStatus.isActive]. */
+    val status: SubscriptionStatus,
+)

@@ -234,6 +234,24 @@ Returns `expiresAt`, `isActive`, `source`, `provider`, `currentSubscriptionStatu
 
 **Current backend logic:** `isActive = expires_at > now`, except terminal/problem statuses such as billing retry, refund, or expiration are treated as inactive.
 
+### Restoring a web purchase by email
+
+A web-funnel buyer normally unlocks through the deep link that carries the provider customer id (`ctm_…`, `cus_…`)
+used as `customerUserId`. If the deep link is lost (reinstall, another device), ask for the email they paid with:
+
+```kotlin
+val result = MiaMoreSDK.claimWebPurchase(email)
+if (result.status.isActive) {
+    // unlock premium
+} else if (!result.found) {
+    // "No purchase found for this email"
+}
+```
+
+Server endpoint: `POST /v1/sdk/webClaim`. The email is saved on the profile even when nothing matches yet, so a purchase
+whose webhook arrives later unlocks on the next `getSubscriptionStatus()`. It is not verified by design. A malformed
+email throws `SDKError.HttpError(400, …invalid_email…)`.
+
 ### Linking user to a Play purchase
 
 To resolve subscription status by `customerUserId`, the backend needs a mapping: `customerUserId -> Play purchase token`.

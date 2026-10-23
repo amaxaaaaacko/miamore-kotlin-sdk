@@ -7,6 +7,10 @@ import kotlinx.serialization.json.put
 @Serializable
 private data class NotLinkedErrorResponse(val error: String? = null)
 
+/** Body of `POST /v1/sdk/webClaim`: `{ ok, found, is_active }`. Only [found] is used; status comes from a fresh fetch. */
+@Serializable
+internal data class WebClaimResponse(val found: Boolean = false)
+
 /**
  * `GET /v1/sdk/subscriptionStatus` and `POST /v1/sdk/link`. Mirrors `Subscription.swift`.
  */
@@ -80,4 +84,28 @@ suspend fun MiaMoreSDK.link(
 
     val result = MiaMoreHttp.post(cfg, "/v1/sdk/link", payload.toString())
     MiaMoreHttp.throwIfError(result)
+}
+
+/**
+ * Restore a web purchase by the payer's email (lost deep link, reinstall, another device). Mirrors
+ * `claimWebPurchase(email:)` in the Swift SDK.
+ *
+ * Calls `POST /v1/sdk/webClaim`, then fetches [getSubscriptionStatus]. The email is saved on this
+ * `customerUserId`'s profile even if nothing matches yet, so a web purchase whose webhook arrives later
+ * still unlocks on the next [getSubscriptionStatus]. The email is not verified by design. A malformed
+ * email throws [MiaMoreSDK.SDKError.HttpError] with status 400 (`invalid_email`).
+ */
+suspend fun MiaMoreSDK.claimWebPurchase(email: String): WebClaimResult {
+    val cfg = configuration ?: throw MiaMoreSDK.SDKError.NotConfigured
+
+    val payload = buildJsonObject {
+        put("bundleId", cfg.bundleId)
+        put("customerUserId", cfg.customerUserId)
+        put("email", email)
+    }
+
+    val result = MiaMoreHttp.post(cfg, "/v1/sdk/webClaim", payload.toString())
+    MiaMoreHttp.throwIfError(result)
+    val claim = MiaMoreHttp.json.decodeFromString(WebClaimResponse.serializer(), result.body)
+    return WebClaimResult(found = claim.found, status = getSubscriptionStatus())
 }

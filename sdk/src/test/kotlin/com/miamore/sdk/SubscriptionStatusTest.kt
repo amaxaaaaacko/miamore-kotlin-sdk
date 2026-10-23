@@ -126,6 +126,15 @@ class SubscriptionStatusTest {
     }
 
     @Test
+    fun `webClaim response decodes found and ignores the rest`() {
+        val found = MiaMoreHttp.json.decodeFromString(WebClaimResponse.serializer(), """{"ok":true,"found":true,"is_active":true}""")
+        val missing = MiaMoreHttp.json.decodeFromString(WebClaimResponse.serializer(), """{"ok":true}""")
+
+        assertTrue(found.found)
+        assertFalse(missing.found)
+    }
+
+    @Test
     fun `parseIsoInstant accepts both fractional and non-fractional ISO-8601 strings`() {
         assertEquals(Instant.parse("2026-01-01T00:00:00Z"), parseIsoInstant("2026-01-01T00:00:00Z"))
         assertEquals(Instant.parse("2026-01-01T00:00:00.123Z"), parseIsoInstant("2026-01-01T00:00:00.123Z"))
