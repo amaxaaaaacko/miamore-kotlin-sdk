@@ -126,7 +126,7 @@ internal object MiaMorePurchases : PurchasesUpdatedListener {
 
         val client = BillingClient.newBuilder(context.applicationContext)
             .setListener(this)
-            .enablePendingPurchases(PendingPurchasesParams.newBuilder().build())
+            .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
             .build()
         billingClient = client
 
@@ -198,7 +198,7 @@ internal object MiaMorePurchases : PurchasesUpdatedListener {
                 )
             }
 
-            val productDetails = productDetailsResult.productDetailsList.firstOrNull()
+            val productDetails = productDetailsResult.productDetailsList?.firstOrNull()
                 ?: throw PurchaseError.ProductNotFound
 
             val resolvedOfferToken = offerToken

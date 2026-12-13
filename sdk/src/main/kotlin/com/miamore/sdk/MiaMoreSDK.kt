@@ -29,7 +29,7 @@ private fun loadOrCreateObfuscatedAccountId(context: Context): UUID {
  * like the Swift SDK's `configure()` is expected to run on the main actor.
  */
 object MiaMoreSDK {
-    const val VERSION = "0.1.0"
+    const val VERSION = "0.1.2"
 
     /** Immutable snapshot of the SDK's configuration, mirrors `MiaMoreSDK.Configuration` in Swift. */
     data class Configuration(

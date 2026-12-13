@@ -22,9 +22,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 
     buildTypes {
         release {
@@ -43,11 +40,17 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.2")
 
     // Google Play Billing (subscriptions). Pin explicitly; bump deliberately and re-test purchase flows.
-    api("com.android.billingclient:billing-ktx:7.1.1")
+    api("com.android.billingclient:billing-ktx:9.1.0")
 
     // Networking (mirrors URLSession usage in the Swift SDK).
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
@@ -70,7 +73,7 @@ publishing {
         register<MavenPublication>("release") {
             groupId = "com.github.amaxaaaaacko"
             artifactId = "miamore-kotlin-sdk"
-            version = System.getenv("RELEASE_VERSION") ?: "0.1.0"
+            version = System.getenv("RELEASE_VERSION") ?: "0.1.2"
         }
     }
 }
