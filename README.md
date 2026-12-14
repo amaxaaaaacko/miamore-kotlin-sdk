@@ -12,6 +12,7 @@ This is a plain JVM/Android library -- no Kotlin Multiplatform, no shared native
 - [Purchases](#purchases)
 - [Profile / Subscription Status](#profile--subscription-status)
 - [Attribution](#attribution)
+- [Push notifications](#push-notifications)
 - [Callbacks / Errors](#callbacks--errors)
 - [Threads / Concurrency](#threads--concurrency)
 - [Differences from the iOS SDK](#differences-from-the-ios-sdk)
@@ -323,6 +324,58 @@ import com.miamore.sdk.trackAppOpen
 
 MiaMoreSDK.trackAppOpen()
 ```
+
+---
+
+## Push notifications
+
+MiaMore campaigns can send pushes to your users. The app owns Firebase Cloud Messaging (its
+`FirebaseMessagingService` and the notification permission); the SDK only tells the backend where to
+send pushes and which ones were opened. The Firebase service-account key of the app is set in the
+MiaMore admin.
+
+### Send the FCM token
+
+On every launch, and whenever FCM issues a new token:
+
+```kotlin
+// After MiaMoreSDK.configure(...)
+val token = FirebaseMessaging.getInstance().token.await()
+val enabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+MiaMoreSDK.setPushToken(token, enabled = enabled)
+
+class MyMessagingService : FirebaseMessagingService() {
+    override fun onNewToken(token: String) {
+        scope.launch { runCatching { MiaMoreSDK.setPushToken(token) } }
+    }
+}
+```
+
+`enabled = false` tells the backend not to send pushes to this device.
+
+### Report opened pushes
+
+A tap on a push shown by the system opens your launcher activity with the push data as intent
+extras:
+
+```kotlin
+override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    lifecycleScope.launch { runCatching { MiaMoreSDK.trackPushOpened(intent) } }
+}
+
+override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    lifecycleScope.launch { runCatching { MiaMoreSDK.trackPushOpened(intent) } }
+}
+```
+
+If the app builds the notification itself from `RemoteMessage.data`, call
+`MiaMoreSDK.trackPushOpened(data)` with that map when it is tapped. Pushes from other senders are
+ignored (the call returns `false`). MiaMore pushes may also carry a `deeplink` string in the data.
+
+- `setPushToken(token, enabled)`
+- `trackPushOpened(intent)` / `trackPushOpened(data)` / `trackPushOpened(messageId)`
 
 ---
 
