@@ -1,2 +1,8 @@
 jdk:
   - openjdk17
+# The repo has no gradle wrapper jar, and JitPack's fallback Gradle varies from build to build
+# (4.8 cannot run this project). Use the version gradle-wrapper.properties names.
+install:
+  - curl -sSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.10-bin.zip
+  - unzip -q -o /tmp/gradle.zip -d /tmp
+  - /tmp/gradle-8.10/bin/gradle :sdk:publishReleasePublicationToMavenLocal

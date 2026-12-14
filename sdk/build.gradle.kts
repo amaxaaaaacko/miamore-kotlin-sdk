@@ -73,7 +73,7 @@ publishing {
         register<MavenPublication>("release") {
             groupId = "com.github.amaxaaaaacko"
             artifactId = "miamore-kotlin-sdk"
-            version = System.getenv("RELEASE_VERSION") ?: "0.1.3"
+            version = System.getenv("RELEASE_VERSION") ?: "0.1.4"
         }
     }
 }
