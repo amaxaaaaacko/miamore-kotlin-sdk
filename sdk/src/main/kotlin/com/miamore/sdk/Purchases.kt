@@ -8,6 +8,7 @@ import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
 import com.android.billingclient.api.BillingResult
 import com.android.billingclient.api.PendingPurchasesParams
+import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
@@ -17,14 +18,12 @@ import com.android.billingclient.api.queryProductDetails
 import com.android.billingclient.api.queryPurchasesAsync
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /**
  * `BillingClient` wrapper. Mirrors the purchase/restore surface of `Purchases.swift`, adapted to
@@ -84,7 +83,9 @@ suspend fun MiaMoreSDK.purchase(
 ): PurchaseOutcome {
     val cfg = configuration ?: throw MiaMoreSDK.SDKError.NotConfigured
     MiaMorePurchases.startConnectionIfNeeded(cfg.context)
-    return MiaMorePurchases.purchase(activity, cfg, productId, offerToken)
+    return MiaMorePurchases.purchase(activity, cfg, productId) {
+        offerToken ?: it.subscriptionOfferDetails?.firstOrNull()?.offerToken
+    }
 }
 
 /**
@@ -118,6 +119,8 @@ internal object MiaMorePurchases : PurchasesUpdatedListener {
     @Volatile
     private var billingClient: BillingClient? = null
 
+    private var connecting: CompletableDeferred<BillingResult>? = null
+
     @Volatile
     private var pendingPurchase: CompletableDeferred<PurchaseOutcome>? = null
 
@@ -130,80 +133,87 @@ internal object MiaMorePurchases : PurchasesUpdatedListener {
             .build()
         billingClient = client
 
+        val attempt = connect(client)
+        scope.launch {
+            // Reconcile purchases made/finalized while the app was not running -- the
+            // reason the Swift SDK starts its Transaction.updates listener from configure().
+            if (attempt.await().responseCode == BillingClient.BillingResponseCode.OK) reconcileExistingPurchases()
+        }
+    }
+
+    /**
+     * Play Billing answers a second `startConnection` during the first one with an error, so whoever
+     * needs the store right after [MiaMoreSDK.configure] waits for the same attempt. A lost connection
+     * is re-established by the next [ensureConnected].
+     */
+    @Synchronized
+    private fun connect(client: BillingClient): Deferred<BillingResult> {
+        connecting?.takeIf { it.isActive }?.let { return it }
+
+        val attempt = CompletableDeferred<BillingResult>()
+        connecting = attempt
         client.startConnection(object : BillingClientStateListener {
             override fun onBillingSetupFinished(result: BillingResult) {
-                if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                    // Reconcile purchases made/finalized while the app was not running -- the
-                    // reason the Swift SDK starts its Transaction.updates listener from configure().
-                    scope.launch { reconcileExistingPurchases() }
-                }
+                attempt.complete(result)
             }
 
             override fun onBillingServiceDisconnected() {
-                // Reconnection is handled lazily: ensureConnected() re-establishes the connection
-                // the next time purchase()/restore() is called.
+                attempt.complete(
+                    BillingResult.newBuilder()
+                        .setResponseCode(BillingClient.BillingResponseCode.SERVICE_DISCONNECTED)
+                        .build()
+                )
             }
         })
+        return attempt
     }
 
     private suspend fun ensureConnected(): BillingClient {
         val client = billingClient ?: throw PurchaseError.BillingUnavailable
         if (client.isReady) return client
 
-        suspendCancellableCoroutine<Unit> { cont ->
-            client.startConnection(object : BillingClientStateListener {
-                override fun onBillingSetupFinished(result: BillingResult) {
-                    if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                        if (cont.isActive) cont.resume(Unit)
-                    } else if (cont.isActive) {
-                        cont.resumeWithException(
-                            PurchaseError.BillingClientError(result.responseCode, result.debugMessage)
-                        )
-                    }
-                }
-
-                override fun onBillingServiceDisconnected() {
-                    // No-op: either onBillingSetupFinished already resumed the continuation above,
-                    // or a future ensureConnected() call will retry the connection.
-                }
-            })
+        val result = connect(client).await()
+        if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+            throw PurchaseError.BillingClientError(result.responseCode, result.debugMessage)
         }
         return client
+    }
+
+    /** What Play sells of these subscriptions; unknown ids are left out. */
+    suspend fun subscriptions(productIds: List<String>): List<ProductDetails> {
+        val client = ensureConnected()
+        val products = productIds.map {
+            QueryProductDetailsParams.Product.newBuilder()
+                .setProductId(it)
+                .setProductType(BillingClient.ProductType.SUBS)
+                .build()
+        }
+        val result = client.queryProductDetails(
+            QueryProductDetailsParams.newBuilder().setProductList(products).build()
+        )
+        if (result.billingResult.responseCode != BillingClient.BillingResponseCode.OK) {
+            throw PurchaseError.BillingClientError(
+                result.billingResult.responseCode,
+                result.billingResult.debugMessage,
+            )
+        }
+        return result.productDetailsList.orEmpty()
     }
 
     suspend fun purchase(
         activity: Activity,
         cfg: MiaMoreSDK.Configuration,
         productId: String,
-        offerToken: String?,
+        offerToken: (ProductDetails) -> String?,
     ): PurchaseOutcome {
         if (purchaseMutex.isLocked) throw PurchaseError.PurchaseAlreadyInProgress
 
         return purchaseMutex.withLock {
             val client = ensureConnected()
 
-            val productList = listOf(
-                QueryProductDetailsParams.Product.newBuilder()
-                    .setProductId(productId)
-                    .setProductType(BillingClient.ProductType.SUBS)
-                    .build()
-            )
-            val queryParams = QueryProductDetailsParams.newBuilder().setProductList(productList).build()
-            val productDetailsResult = client.queryProductDetails(queryParams)
-
-            if (productDetailsResult.billingResult.responseCode != BillingClient.BillingResponseCode.OK) {
-                throw PurchaseError.BillingClientError(
-                    productDetailsResult.billingResult.responseCode,
-                    productDetailsResult.billingResult.debugMessage,
-                )
-            }
-
-            val productDetails = productDetailsResult.productDetailsList?.firstOrNull()
+            val productDetails = subscriptions(listOf(productId)).firstOrNull()
                 ?: throw PurchaseError.ProductNotFound
-
-            val resolvedOfferToken = offerToken
-                ?: productDetails.subscriptionOfferDetails?.firstOrNull()?.offerToken
-                ?: throw PurchaseError.NoOfferAvailable
+            val resolvedOfferToken = offerToken(productDetails) ?: throw PurchaseError.NoOfferAvailable
 
             val productDetailsParamsList = listOf(
                 BillingFlowParams.ProductDetailsParams.newBuilder()

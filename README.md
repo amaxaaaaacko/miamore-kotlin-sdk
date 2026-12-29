@@ -10,6 +10,7 @@ This is a plain JVM/Android library -- no Kotlin Multiplatform, no shared native
 - [Initialization](#initialization)
 - [Paywalls / Products](#paywalls--products)
 - [Purchases](#purchases)
+- [Funnels](#funnels)
 - [Profile / Subscription Status](#profile--subscription-status)
 - [Attribution](#attribution)
 - [Push notifications](#push-notifications)
@@ -210,6 +211,66 @@ Play Billing requires every purchase to be acknowledged within 3 days or Google 
 ### Linking
 
 After every purchase the SDK observes, it best-effort calls `link(purchaseToken, productId)` so the backend can resolve `getSubscriptionStatus()` by `customerUserId` later (see [Profile / Subscription Status](#profile--subscription-status)). You do not need to call `link` yourself in the common case.
+
+---
+
+## Funnels
+
+Onboarding and paywalls made in the Grandioso Mafioso admin. Screens, texts, Google Play products and
+A/B tests change there without an app release. Call `configure()` first, then show the view in an
+`Activity`. Set the callbacks before `open`:
+
+```kotlin
+import com.miamore.sdk.MiaMoreFunnelView
+
+setContentView(
+    MiaMoreFunnelView(this).apply {
+        fallback = { context -> YourPaywallView(context) }
+        onClose = { result -> close(result.purchased) }
+        open(url = "<address from the funnel's «Подключение» tab>", code = "<funnel code>")
+    }
+)
+```
+
+In Compose (the SDK itself does not depend on it):
+
+```kotlin
+@Composable
+fun Funnel(url: String, code: String, onClose: (FunnelResult) -> Unit, fallback: @Composable () -> Unit) {
+    var unavailable by remember { mutableStateOf(false) }
+    if (unavailable) return fallback()
+
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { context ->
+            MiaMoreFunnelView(context).apply {
+                this.onClose = onClose
+                onUnavailable = { unavailable = true }
+                open(url, code)
+            }
+        },
+    )
+}
+```
+
+- `fallback` is the app's own paywall. It is shown when the page or any Google Play price did not load
+  within `timeoutMillis` (8 seconds by default), so the user never sees wrong prices or an empty screen.
+  `onUnavailable` tells why.
+- `result.purchased` says whether anything was bought or restored. Do not judge by `result.reason`:
+  closing an extra offer after a purchase is `dismissed`.
+- **Subscriptions only.** The backend cannot check one-time purchases of Google Play yet, so the SDK does
+  not sell them. A funnel that can show a one-time product on Android gives way to `fallback` as a whole.
+- Purchases go through the same code as `MiaMoreSDK.purchase`, so they are acknowledged and linked as
+  usual. Of the offers of a base plan the user gets the free trial, or else the discount, they are
+  eligible for.
+- `onEvent` gets every step for the app's own analytics. The funnel already sends the Mixpanel events
+  set in the admin, under the configured `customerUserId`.
+- `requestPush` asks for push permission when a funnel screen offers it.
+- The back button goes one screen back in the funnel; on the first screen it closes the funnel.
+- The view keeps the page clear of the system bars and the keyboard, so do not add such padding around
+  it. Its background is seen behind the bars.
+- A view that leaves the window stops its funnel. If the `Activity` is recreated, e.g. on rotation, the
+  funnel starts again: handle the change in `android:configChanges` or lock the orientation.
 
 ---
 

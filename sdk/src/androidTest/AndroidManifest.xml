@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Play Billing 9 and what it brings declare 23, the SDK 21. -->
+    <uses-sdk tools:overrideLibrary="com.android.billingclient, com.android.billingclient.ktx, com.google.android.gms.common" />
+
+    <!-- The test page is served over http on the device itself. -->
+    <application android:usesCleartextTraffic="true">
+        <activity
+            android:name="com.miamore.sdk.FunnelTestActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+    </application>
+
+</manifest>
