@@ -11,6 +11,7 @@ android {
 
     defaultConfig {
         minSdk = 21
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // No targetSdk on a library defaultConfig in modern AGP; targetSdk is an app concern.
         consumerProguardFiles("consumer-rules.pro")
     }
@@ -37,6 +38,7 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        targetSdk = 35
     }
 }
 
@@ -63,9 +65,20 @@ dependencies {
     // Process-wide foreground/background lifecycle for app-open auto-tracking.
     implementation("androidx.lifecycle:lifecycle-process:2.8.7")
 
+    // Tells the funnel page from any other page or frame that calls the app (see MiaMoreFunnelView).
+    implementation("androidx.webkit:webkit:1.12.1")
+    implementation("androidx.core:core:1.15.0")
+
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    // ProductDetails parses JSON; android.jar has only stubs of it.
+    testImplementation("org.json:json:20240303")
+
+    androidTestImplementation("androidx.test:core-ktx:1.6.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }
 
 publishing {
@@ -73,7 +86,7 @@ publishing {
         register<MavenPublication>("release") {
             groupId = "com.github.amaxaaaaacko"
             artifactId = "miamore-kotlin-sdk"
-            version = System.getenv("RELEASE_VERSION") ?: "0.1.4"
+            version = System.getenv("RELEASE_VERSION") ?: "0.1.5"
         }
     }
 }
