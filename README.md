@@ -266,6 +266,8 @@ fun Funnel(url: String, code: String, onClose: (FunnelResult) -> Unit, fallback:
 - `onEvent` gets every step for the app's own analytics. The funnel already sends the Mixpanel events
   set in the admin, under the configured `customerUserId`.
 - `requestPush` asks for push permission when a funnel screen offers it.
+- The funnel opens only with the `apiKey` of the application it belongs to. Otherwise `fallback` is shown
+  and `onUnavailable` gets `http_401`.
 - The back button goes one screen back in the funnel; on the first screen it closes the funnel.
 - The view keeps the page clear of the system bars and the keyboard, so do not add such padding around
   it. Its background is seen behind the bars.

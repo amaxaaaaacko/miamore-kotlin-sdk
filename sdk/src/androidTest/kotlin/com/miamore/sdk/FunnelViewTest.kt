@@ -167,7 +167,9 @@ class FunnelViewTest {
         open()
         waitForPage()
 
-        val path = server.takeRequest().path!!
+        val request = server.takeRequest()
+        assertEquals("Bearer k", request.getHeader("Authorization"))
+        val path = request.path!!
         assertTrue(path, Regex("/a/main\\?platform=android&v=[0-9a-f]{4}").matches(path))
         assertTrue(js("location.hash").contains("&user=user%201"))
 
