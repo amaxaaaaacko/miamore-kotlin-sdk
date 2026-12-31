@@ -102,7 +102,11 @@ class MiaMoreFunnelView @JvmOverloads constructor(
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER),
         )
         session.startTimer(timeoutMillis)
-        web.loadUrl(session.address(cfg.obfuscatedAccountId, cfg.customerUserId))
+        // The service gives a funnel only to builds with an SDK key of the same application.
+        web.loadUrl(
+            session.address(cfg.obfuscatedAccountId, cfg.customerUserId),
+            mapOf("Authorization" to "Bearer ${cfg.apiKey}"),
+        )
     }
 
     /** `null` when this WebView cannot tell the funnel's own page from others (Chrome before 2020). */
